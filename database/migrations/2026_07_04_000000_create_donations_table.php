@@ -21,6 +21,7 @@ return new class extends Migration
             $table->string('donor_email')->nullable();
             $table->string('payment_method')->nullable();
             $table->string('transaction_id')->unique()->nullable();
+            $table->string('receipt_image_url')->nullable();
             $table->timestamps();
         });
     }

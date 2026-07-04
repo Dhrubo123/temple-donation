@@ -20,10 +20,12 @@ class DonationController extends Controller
             'temple_id'      => 'required|exists:temples,id',
             'payment_method' => 'required|string|in:bkash,nagad,bank',
             'amount'         => 'required|numeric|min:1',
-            'transaction_id' => 'required|string|unique:donations,transaction_id',
+            'transaction_id' => 'required_without:receipt_image|nullable|string|unique:donations,transaction_id',
+            'receipt_image'  => 'nullable|image|mimes:jpeg,png,jpg,pdf|max:4096', // 4MB Max
             'donor_name'     => 'nullable|string|max:255',
         ], [
-            'transaction_id.unique' => 'Security Error: This Transaction ID has already been used for another donation.'
+            'transaction_id.unique' => 'Security Error: This Transaction ID has already been used for another donation.',
+            'transaction_id.required_without' => 'Please provide either a Transaction ID or upload a bank transfer receipt image.'
         ]);
 
         if ($validator->fails()) {
@@ -34,17 +36,24 @@ class DonationController extends Controller
             ], 422);
         }
 
+        $receiptImageUrl = null;
+        if ($request->hasFile('receipt_image')) {
+            $path = $request->file('receipt_image')->store('receipts', 'public');
+            $receiptImageUrl = asset('storage/' . $path);
+        }
+
         $user = Auth::user();
 
         $donation = Donation::create([
-            'temple_id'      => $request->temple_id,
-            'donor_id'       => $user->id,
-            'amount'         => $request->amount,
-            'status'         => 'pending', // Starts as pending until temple admin approves
-            'donor_name'     => $request->donor_name ?? $user->name,
-            'donor_email'    => $user->email,
-            'payment_method' => $request->payment_method,
-            'transaction_id' => $request->transaction_id,
+            'temple_id'         => $request->temple_id,
+            'donor_id'          => $user->id,
+            'amount'            => $request->amount,
+            'status'            => 'pending', // Starts as pending until temple admin approves
+            'donor_name'        => $request->donor_name ?? $user->name,
+            'donor_email'       => $user->email,
+            'payment_method'    => $request->payment_method,
+            'transaction_id'    => $request->transaction_id,
+            'receipt_image_url' => $receiptImageUrl,
         ]);
 
         return response()->json([

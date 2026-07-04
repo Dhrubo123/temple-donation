@@ -187,4 +187,49 @@ class DonorDonationTest extends TestCase
 
         $response->assertStatus(404);
     }
+
+    /**
+     * Test bank transfer donation submission with receipt image upload.
+     */
+    public function test_donor_can_submit_bank_donation_with_receipt_upload()
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $file = \Illuminate\Http\UploadedFile::fake()->image('receipt.jpg');
+
+        $response = $this->actingAs($this->donor)
+            ->postJson('/api/donations', [
+                'temple_id'      => $this->chattogramTemple->id,
+                'payment_method' => 'bank',
+                'amount'         => 1500.00,
+                'receipt_image'  => $file,
+            ]);
+
+        $response->assertStatus(201)
+            ->assertJson([
+                'success' => true,
+                'message' => 'Donation submitted successfully. Waiting for temple admin verification.'
+            ]);
+
+        $donation = Donation::where('amount', 1500.00)->first();
+        $this->assertNotNull($donation->receipt_image_url);
+        
+        $filename = basename($donation->receipt_image_url);
+        \Illuminate\Support\Facades\Storage::disk('public')->assertExists('receipts/' . $filename);
+    }
+
+    /**
+     * Test bank transfer donation fails if both transaction_id and receipt_image are missing.
+     */
+    public function test_donation_fails_if_both_trix_and_receipt_are_missing()
+    {
+        $response = $this->actingAs($this->donor)
+            ->postJson('/api/donations', [
+                'temple_id'      => $this->chattogramTemple->id,
+                'payment_method' => 'bank',
+                'amount'         => 1500.00,
+            ]);
+
+        $response->assertStatus(422)
+            ->assertJsonValidationErrors('transaction_id');
+    }
 }

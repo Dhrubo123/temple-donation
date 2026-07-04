@@ -18,6 +18,7 @@ class Donation extends Model
         'donor_email',
         'payment_method',
         'transaction_id',
+        'receipt_image_url',
     ];
 
     /**
